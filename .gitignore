@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+
+# Environment variables
+.env
+.env.*
+!.env.example 
+
+# Build files
+.next/
+dist/
+.expo/
+
+# Testing
+.pytest_cache/
+.coverage
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
