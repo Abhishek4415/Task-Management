@@ -1,42 +1,42 @@
 import logging
 import resend
 
-from config import (
-    RESEND_API_KEY,
-    EMAIL_FROM,
-    EMAIL_TEST_TO
-)
-
+from config import RESEND_API_KEY, EMAIL_FROM, EMAIL_TEST_TO
 from database import db
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 resend.api_key = RESEND_API_KEY
 
 
-def send_email(user_id: str, subject: str, message: str):
+def send_email(
+    sender_id: str,
+    receiver_id: str,
+    subject: str,
+    message: str
+):
     try:
-        if EMAIL_TEST_TO:
-            recipient = EMAIL_TEST_TO
-            subject = f"[TEST] {subject}"
-        else:
-            response = db.auth.admin.get_user_by_id(user_id)
+        sender = db.auth.admin.get_user_by_id(sender_id).user
+        receiver = db.auth.admin.get_user_by_id(receiver_id).user
 
-            recipient = response.user.email
+        if not sender or not sender.email:
+            logger.warning("Sender email not found")
+            return
 
-            if not recipient:
-                logger.warning("Notification recipient unavailable")
-                return
+        if not receiver or not receiver.email:
+            logger.warning("Receiver email not found")
+            return
 
         resend.Emails.send({
             "from": EMAIL_FROM,
-            "to": [recipient],
+            "to": [EMAIL_TEST_TO],
+            "reply_to": sender.email,
             "subject": subject,
             "text": message
         })
 
-        logger.info("Notification accepted by email service")
+        logger.info("Email submitted successfully")
 
     except Exception as error:
         logger.error(

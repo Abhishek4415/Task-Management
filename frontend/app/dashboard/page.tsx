@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useCallback, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-
+import NotificationBell from "@/components/NotificationBell";
 import { supabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
 
@@ -26,6 +26,8 @@ async function loadDashboard() {
             : Promise.resolve<Employee[]>([])
     ]);
 
+    
+
     return { user, tasks, stats, employees };
 }
 
@@ -39,6 +41,10 @@ export default function Dashboard() {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const refreshDashboard = useCallback(async () => {
+        const updatedData = await loadDashboard();
+        setData(updatedData);
+    }, []);
 
     useEffect(() => {
         async function initialize() {
@@ -167,12 +173,16 @@ export default function Dashboard() {
                         </p>
                     </div>
 
-                    <button
-                        onClick={logout}
-                        className="rounded-lg border px-4 py-2"
-                    >
-                        Logout
-                    </button>
+                    <div className="flex items-center gap-5">
+                        <NotificationBell onUpdate={refreshDashboard} />
+
+                        <button
+                            onClick={logout}
+                            className="rounded-lg border px-4 py-2"
+                        >
+                            Logout
+                        </button>
+                    </div>
                 </header>
 
                 {error && (
@@ -294,10 +304,10 @@ export default function Dashboard() {
                                                     updateStatus(task.id, e.target.value as TaskStatus)
                                                 }
                                                 className={`rounded-lg border p-2 ${task.status === "completed"
-                                                        ? "bg-green-100 text-green-700"
-                                                        : task.status === "in_progress"
-                                                            ? "bg-blue-100 text-blue-700"
-                                                            : "bg-yellow-100 text-yellow-700"
+                                                    ? "bg-green-100 text-green-700"
+                                                    : task.status === "in_progress"
+                                                        ? "bg-blue-100 text-blue-700"
+                                                        : "bg-yellow-100 text-yellow-700"
                                                     }`}
                                             >
                                                 <option value="pending">Pending</option>
