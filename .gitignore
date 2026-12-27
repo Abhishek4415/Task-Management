@@ -23,3 +23,7 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+practice/
+
+req.rest

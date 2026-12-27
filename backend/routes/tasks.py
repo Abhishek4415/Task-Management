@@ -51,7 +51,9 @@ def get_tasks(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100)
 ):
-    query = db.table("tasks").select("*")
+    creator = "assigned_by:profiles!created_by(name)"
+    assignee = "assignee:profiles!assigned_to(name)"
+    query = db.table("tasks").select("*",creator,assignee)
 
     result = (
         scope_tasks(query, user)
