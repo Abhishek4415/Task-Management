@@ -9,7 +9,7 @@ from postgrest.exceptions import APIError
 
 from config import FRONTEND_URL
 from routes import users, tasks
-
+from routes import notifications
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ app.add_middleware(
 
 app.include_router(users.router)
 app.include_router(tasks.router)
-
+app.include_router(notifications.router)
 
 @app.get("/health")
 def health_check():
