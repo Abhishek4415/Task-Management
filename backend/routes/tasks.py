@@ -1,28 +1,36 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from auth import get_current_user, require_manager
 from database import db
 from schemas import TaskCreate, TaskStatusUpdate
+from services.redis_service import enforce_rate_limit
+from services.email_service import send_email
 
 
 router = APIRouter(tags=["Tasks"])
 
 
 def scope_tasks(query, user):
+    if user["role"] == "manager":
+        return query.eq("created_by", user["id"])
+
     if user["role"] == "employee":
         return query.eq("assigned_to", user["id"])
 
-    return query
+    raise HTTPException(403, "Access denied")
 
 
 @router.post("/tasks", status_code=201)
 def create_task(
     task: TaskCreate,
+    background_tasks: BackgroundTasks,
     user=Depends(require_manager)
 ):
+    enforce_rate_limit(user["id"])
+
     employee = (
         db.table("profiles")
         .select("id")
@@ -35,14 +43,28 @@ def create_task(
     if not employee.data:
         raise HTTPException(404, "Employee not found")
 
-    result = db.table("tasks").insert({
-        "title": task.title,
-        "description": task.description,
-        "assigned_to": str(task.assigned_to),
-        "created_by": user["id"]
-    }).execute()
+    result = (
+        db.table("tasks")
+        .insert({
+            "title": task.title,
+            "description": task.description,
+            "assigned_to": str(task.assigned_to),
+            "created_by": user["id"]
+        })
+        .execute()
+    )
 
-    return result.data[0]
+    created_task = result.data[0]
+
+    background_tasks.add_task(
+        send_email,
+        user["id"],
+        created_task["assigned_to"],
+        "New task assigned",
+        f"{user['name']} assigned you a new task: {task.title}"
+    )
+
+    return created_task
 
 
 @router.get("/tasks")
@@ -51,9 +73,17 @@ def get_tasks(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100)
 ):
+<<<<<<< HEAD
+    query = db.table("tasks").select(
+        "*, "
+        "assignee:profiles!tasks_assigned_to_fkey(name), "
+        "assigned_by:profiles!tasks_created_by_fkey(name)"
+    )
+=======
     creator =  "assignee:profiles!tasks_assigned_to_fkey(name)"
     assignee = "assigned_by:profiles!tasks_created_by_fkey(name)"
     query = db.table("tasks").select("*",creator,assignee)
+>>>>>>> origin/develop
 
     result = (
         scope_tasks(query, user)
@@ -88,8 +118,16 @@ def get_task(
 def update_task_status(
     task_id: UUID,
     task: TaskStatusUpdate,
+    background_tasks: BackgroundTasks,
     user=Depends(get_current_user)
 ):
+    enforce_rate_limit(user["id"])
+
+    existing_task = get_task(task_id, user)
+
+    if existing_task["status"] == task.status:
+        return existing_task
+
     query = (
         db.table("tasks")
         .update({
@@ -97,14 +135,29 @@ def update_task_status(
             "updated_at": datetime.now(timezone.utc).isoformat()
         })
         .eq("id", str(task_id))
+        .eq("status", existing_task["status"])
     )
 
     result = scope_tasks(query, user).select("*").execute()
 
     if not result.data:
-        raise HTTPException(404, "Task not found")
+        raise HTTPException(
+            409,
+            "Task changed. Please refresh and try again."
+        )
 
-    return result.data[0]
+    updated_task = result.data[0]
+
+    if task.status == "completed":
+        background_tasks.add_task(
+            send_email,
+            user["id"],
+            updated_task["created_by"],
+            "Task completed",
+            f"{user['name']} completed the task: {updated_task['title']}"
+        )
+
+    return updated_task
 
 
 @router.get("/dashboard")
