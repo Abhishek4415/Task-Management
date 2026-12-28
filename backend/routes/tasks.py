@@ -73,11 +73,17 @@ def get_tasks(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100)
 ):
+<<<<<<< HEAD
     query = db.table("tasks").select(
         "*, "
         "assignee:profiles!tasks_assigned_to_fkey(name), "
         "assigned_by:profiles!tasks_created_by_fkey(name)"
     )
+=======
+    creator =  "assignee:profiles!tasks_assigned_to_fkey(name)"
+    assignee = "assigned_by:profiles!tasks_created_by_fkey(name)"
+    query = db.table("tasks").select("*",creator,assignee)
+>>>>>>> origin/develop
 
     result = (
         scope_tasks(query, user)
